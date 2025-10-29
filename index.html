@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finanças com Voz - Android OK</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #fff; color: #37352f; line-height: 1.5; }
+        body.dark-mode { background: #191919; color: #e7e7e7; }
+
+        :root {
+            --bg: #fff; --bg-alt: #f7f7f5; --text: #37352f; --text-muted: #787774;
+            --border: #e0e0e0; --hover: #ebebeb; --active: #e0e0e0; --accent: #ff4500;
+        }
+        body.dark-mode {
+            --bg: #191919; --bg-alt: #272727; --text: #e7e7e7; --text-muted: #9b9b9b;
+            --border: #3a3a3a; --hover: #353535; --active: #404040; --accent: #ff7f50;
+        }
+
+        .container { display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 240px; background: var(--bg-alt); border-right: 1px solid var(--border); display: flex; flex-direction: column; font-size: 14px; }
+        .sidebar-header { padding: 12px 16px 8px; }
+        .search-box { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--hover); border-radius: 6px; color: var(--text-muted); cursor: pointer; }
+        .nav-links { list-style: none; flex-grow: 1; padding: 8px 0; }
+        .section-title { padding: 8px 16px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); font-weight: 600; }
+        .nav-item { padding: 4px 16px; cursor: pointer; color: var(--text); transition: background 0.15s; }
+        .nav-item:hover { background: var(--hover); }
+        .nav-item.active { background: var(--active); font-weight: 500; }
+
+        .sidebar-footer { padding: 12px 16px; border-top: 1px solid var(--border); }
+        .add-member { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: transparent; border: none; border-radius: 6px; color: var(--text); cursor: pointer; width: 100%; text-align: left; }
+        .add-member:hover { background: var(--hover); }
+
+        .main-content { flex-grow: 1; padding: 40px 80px; overflow-y: auto; background: var(--bg); }
+        .page-meta { display: flex; gap: 16px; font-size: 13px; color: var(--text-muted); margin-bottom: 16px; max-width: 700px; margin-left: auto; margin-right: auto; }
+        .meta-action { cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: background 0.15s; }
+        .meta-action:hover { background: var(--hover); color: var(--text); }
+        .page-header { max-width: 700px; margin: 0 auto 24px; text-align: center; }
+        .page-header h1 { font-size: 40px; font-weight: 700; line-height: 1.2; color: var(--text); }
+
+        .command-bar { display: flex; align-items: center; max-width: 700px; margin: 0 auto 40px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+        .command-bar:focus-within { border-color: #000; }
+        body.dark-mode .command-bar:focus-within { border-color: #ccc; }
+        #command-input, #command-input-fin { flex-grow: 1; border: none; padding: 12px 16px; font-size: 16px; background: transparent; color: var(--text); }
+        #command-input::placeholder, #command-input-fin::placeholder { color: var(--text-muted); }
+        #command-input:focus, #command-input-fin:focus { outline: none; }
+        #submit-btn, #submit-btn-fin { background: transparent; border: none; padding: 0 16px; cursor: pointer; color: var(--text-muted); font-size: 16px; }
+
+        /* TABELA */
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--bg-alt); font-weight: 600; }
+        button { padding: 6px 12px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+        button:hover { opacity: 0.9; }
+        .delete-btn { background: #e74c3c; }
+
+        /* POPUP DE CONFIRMAÇÃO */
+        .popup {
+            position: fixed; top: 100px; left: 50%; transform: translateX(-50%);
+            background: white; border-radius: 12px; padding: 16px 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            max-width: 400px; z-index: 2000; display: none; align-items: center; gap: 12px;
+            border-left: 4px solid var(--accent); animation: slideDown 0.3s ease;
+        }
+        body.dark-mode .popup { background: #2a2a2a; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+        .popup.show { display: flex; }
+        .popup-icon { font-size: 20px; color: var(--accent); }
+        .popup-content { flex-grow: 1; }
+        .popup-title { font-weight: 600; font-size: 15px; }
+        .popup-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+        .popup-undo { background: transparent; color: var(--accent); font-size: 13px; padding: 0; }
+        @keyframes slideDown { from { transform: translate(-50%, -20px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+
+        /* MODAL DE EDIÇÃO */
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: none; align-items: center; justify-content: center; z-index: 3000;
+        }
+        .modal.show { display: flex; }
+        .modal-content {
+            background: white; border-radius: 12px; width: 90%; max-width: 400px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        body.dark-mode .modal-content { background: #2a2a2a; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); }
+        .modal input, .modal select { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid var(--border); border-radius: 6px; font-size: 15px; }
+        .modal-buttons { display: flex; gap: 8px; margin-top: 16px; }
+        .modal-buttons button { flex: 1; }
+
+        /* BOTÃO FLUTUANTE */
+        .floating-ai-btn {
+            position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px; border-radius: 50%;
+            background: linear-gradient(135deg, #4a4a4a, #1a1a1a); color: white; border: none;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2); cursor: pointer; font-size: 22px;
+            display: flex; align-items: center; justify-content: center; transition: all 0.3s; z-index: 1000;
+        }
+        .floating-ai-btn.listening { background: linear-gradient(135deg, #ff4500, #ff6b35); animation: pulse 1.5s infinite; }
+        .floating-ai-btn.success { background: #10b981; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+        /* GRÁFICO */
+        #finance-chart { max-width: 400px; margin: 30px auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="search-box"><i class="fas fa-search"></i> <span>Buscar</span></div>
+            </div>
+            <ul class="nav-links">
+                <li class="section-title">Particular</li>
+                <li class="nav-item active" data-page="home">Página inicial</li>
+                <li class="nav-item" data-page="financas">Finanças</li>
+            </ul>
+            <div class="sidebar-footer">
+                <button class="add-member"><i class="fas fa-user-plus"></i> Convidar membros</button>
+            </div>
+        </aside>
+
+        <!-- CONTEÚDO -->
+        <main class="main-content">
+            <!-- PÁGINA INICIAL -->
+            <div id="home-page" class="active">
+                <div class="page-meta">
+                    <span class="meta-action">Adicionar ícone</span>
+                    <span class="meta-action">Adicionar capa</span>
+                </div>
+                <header class="page-header">
+                    <h1 contenteditable="true">Página inicial</h1>
+                </header>
+                <div class="command-bar">
+                    <input type="text" id="command-input" placeholder="Diga: 'Ir para finanças'">
+                    <button id="submit-btn"><i class="fas fa-arrow-up"></i></button>
+                </div>
+            </div>
+
+            <!-- PÁGINA FINANÇAS -->
+            <div id="financas-page" class="finance-page">
+                <div class="page-meta">
+                    <span class="meta-action">Adicionar ícone</span>
+                    <span class="meta-action">Adicionar capa</span>
+                </div>
+                <header class="page-header">
+                    <h1 contenteditable="true">Finanças</h1>
+                </header>
+                <div class="command-bar">
+                    <input type="text" id="command-input-fin" placeholder="Ex: Adicionar 50 reais de almoço na alimentação">
+                    <button id="submit-btn-fin"><i class="fas fa-arrow-up"></i></button>
+                </div>
+
+                <table id="finance-table">
+                    <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th>Ações</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <button id="add-manual-btn">+ Adicionar Manual</button>
+                <canvas id="finance-chart"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <!-- POPUP DE CONFIRMAÇÃO -->
+    <div id="popup" class="popup">
+        <div class="popup-icon"><i class="fas fa-check-circle"></i></div>
+        <div class="popup-content">
+            <div class="popup-title" id="popup-title">Ação realizada</div>
+            <div class="popup-subtitle" id="popup-subtitle">Detalhes aqui</div>
+        </div>
+        <button class="popup-undo" id="popup-undo" style="display:none;">Desfazer</button>
+    </div>
+
+    <!-- MODAL DE EDIÇÃO -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Editar Despesa</div>
+                <button class="modal-close"><i class="fas fa-times"></i></button>
+            </div>
+            <input type="text" id="edit-desc" placeholder="Descrição">
+            <select id="edit-cat">
+                <option value="">Categoria</option>
+                <option>Alimentação</option>
+                <option>Transporte</option>
+                <option>Lazer</option>
+                <option>Saúde</option>
+                <option>Educação</option>
+                <option>Outros</option>
+            </select>
+            <input type="number" id="edit-val" placeholder="Valor (R$)" step="0.01">
+            <div class="modal-buttons">
+                <button id="cancel-edit">Cancelar</button>
+                <button id="save-edit" style="background:var(--accent);">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTÃO DE VOZ -->
+    <button id="ai-voice-btn" class="floating-ai-btn" title="Fale seu comando">
+        <i class="fas fa-microphone"></i>
+    </button>
+
+    <script>
+        // === DADOS ===
+        let financeData = JSON.parse(localStorage.getItem('finance-data')) || [];
+        let chart = null;
+        let lastAction = null;
+        const categorias = ['Alimentação', 'Transporte', 'Lazer', 'Saúde', 'Educação', 'Outros'];
+
+        // === ELEMENTOS ===
+        const popup = document.getElementById('popup');
+        const popupTitle = document.getElementById('popup-title');
+        const popupSubtitle = document.getElementById('popup-subtitle');
+        const popupUndo = document.getElementById('popup-undo');
+        const voiceBtn = document.getElementById('ai-voice-btn');
+
+        // === NAVEGAÇÃO ===
+        document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+                const page = item.dataset.page;
+                document.getElementById('home-page').classList.toggle('active', page === 'home');
+                document.getElementById('financas-page').classList.toggle('active', page === 'financas');
+                if (page === 'financas') { renderTable(); renderChart(); }
+            });
+        });
+
+        // === MOSTRAR POPUP ===
+        function showPopup(title, subtitle, undoFn = null) {
+            popupTitle.textContent = title;
+            popupSubtitle.textContent = subtitle;
+            popupUndo.style.display = undoFn ? 'block' : 'none';
+            popupUndo.onclick = () => { undoFn(); hidePopup(); };
+            popup.classList.add('show');
+            setTimeout(hidePopup, 4000);
+            voiceBtn.innerHTML = '<i class="fas fa-check"></i>';
+            voiceBtn.classList.add('success');
+            setTimeout(() => {
+                voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                voiceBtn.classList.remove('success');
+            }, 1500);
+        }
+        function hidePopup() {
+            popup.classList.remove('show');
+        }
+
+        // === VOZ (com debug Android + HTTPS) ===
+        let recognition;
+        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+            const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new Speech();
+            recognition.lang = 'pt-BR';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            recognition.onresult = (e) => {
+                const texto = e.results[0][0].transcript.trim().toLowerCase();
+                const isFinance = document.getElementById('financas-page').classList.contains('active');
+                const input = isFinance ? document.getElementById('command-input-fin') : document.getElementById('command-input');
+                input.value = texto;
+                processarComando(texto, isFinance);
+                voiceBtn.classList.remove('listening');
+            };
+
+            recognition.onend = () => voiceBtn.classList.remove('listening');
+
+            recognition.onerror = (e) => {
+                console.error('Erro de voz:', e.error);
+                voiceBtn.classList.remove('listening');
+                let msg = 'Erro no microfone.';
+                if (e.error === 'not-allowed') {
+                    msg = 'Permissão negada. Verifique HTTPS e configurações do Chrome.';
+                } else if (e.error === 'network') {
+                    msg = 'Erro de rede. Verifique sua conexão.';
+                } else if (e.error === 'service-not-allowed') {
+                    msg = 'Serviço de voz bloqueado. Tente novamente.';
+                }
+
+                showPopup('Erro de Voz', msg);
+
+                // ALERTA ESPECÍFICO PARA ANDROID
+                if (navigator.userAgent.includes('Android')) {
+                    setTimeout(() => {
+                        alert(
+                            'ANDROID: MICROFONE BLOQUEADO!\n\n' +
+                            '1. Acesse via HTTPS (GitHub Pages ou ngrok)\n' +
+                            '2. Configurações > Apps > Chrome > Permissões > Microfone (ATIVAR)\n' +
+                            '3. Limpe cache do Chrome e recarregue.'
+                        );
+                    }, 500);
+                }
+            };
+
+            voiceBtn.addEventListener('click', () => {
+                // VERIFICA HTTPS
+                if (location.protocol !== 'https:' && !location.hostname.includes('localhost')) {
+                    showPopup('HTTPS Necessário', 'Acesse via HTTPS para usar o microfone!');
+                    setTimeout(() => {
+                        alert('Use GitHub Pages ou ngrok para HTTPS.');
+                    }, 1000);
+                    return;
+                }
+
+                recognition.start();
+                voiceBtn.classList.add('listening');
+                voiceBtn.innerHTML = '<i class="fas fa-wave-square"></i>';
+            });
+        } else {
+            voiceBtn.title = 'Voz não suportada';
+            showPopup('Erro', 'Seu navegador não suporta voz. Use Chrome atualizado.');
+        }
+
+        // === PROCESSAR COMANDO ===
+        function processarComando(comando, isFinance) {
+            if (!isFinance && comando.includes('finança')) {
+                showPopup('Navegando', 'Indo para Finanças...');
+                setTimeout(() => document.querySelector('[data-page="financas"]').click(), 300);
+                return;
+            }
+            if (!isFinance) {
+                showPopup('Comando', `Você disse: "${comando}"`);
+                return;
+            }
+
+            const addMatch = comando.match(/adicione?\s+([\d,]+)\s*reais?\s+de\s+(.+?)\s+na\s+(.+)/i);
+            if (addMatch) {
+                const valor = parseFloat(addMatch[1].replace(',', '.'));
+                const desc = addMatch[2].trim();
+                const cat = addMatch[3].trim();
+                const catValida = categorias.find(c => c.toLowerCase() === cat.toLowerCase());
+                if (catValida && valor > 0) {
+                    const nova = { data: new Date().toISOString().split('T')[0], descricao: desc, categoria: catValida, valor };
+                    financeData.push(nova);
+                    lastAction = { type: 'add', index: financeData.length - 1 };
+                    salvar();
+                    renderTable(); renderChart();
+                    showPopup(
+                        `R$ ${valor.toFixed(2)} adicionado`,
+                        `${desc} → ${catValida}`,
+                        () => {
+                            financeData.splice(lastAction.index, 1);
+                            salvar(); renderTable(); renderChart();
+                        }
+                    );
+                } else {
+                    showPopup('Erro', `Categoria inválida. Use: ${categorias.slice(0,3).join(', ')}...`);
+                }
+                return;
+            }
+
+            showPopup('Não entendi', `Tente: "Adicione 30 reais de café na alimentação"`);
+        }
+
+        // === ENVIO MANUAL ===
+        document.getElementById('submit-btn').addEventListener('click', () => {
+            const cmd = document.getElementById('command-input').value.trim().toLowerCase();
+            if (cmd) processarComando(cmd, false);
+        });
+        document.getElementById('command-input').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('submit-btn').click(); });
+        document.getElementById('submit-btn-fin').addEventListener('click', () => {
+            const cmd = document.getElementById('command-input-fin').value.trim().toLowerCase();
+            if (cmd) processarComando(cmd, true);
+        });
+        document.getElementById('command-input-fin').addEventListener('keypress', e => { if (e.key === 'Enter') document.getElementById('submit-btn-fin').click(); });
+
+        // === TABELA + EDIÇÃO ===
+        function renderTable() {
+            const tbody = document.querySelector('#finance-table tbody');
+            tbody.innerHTML = '';
+            financeData.forEach((row, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.data}</td>
+                    <td>${row.descricao}</td>
+                    <td>${row.categoria}</td>
+                    <td>R$ ${row.valor.toFixed(2)}</td>
+                    <td>
+                        <button onclick="openEditModal(${i})">Editar</button>
+                        <button class="delete-btn" onclick="deleteRow(${i})">Excluir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        window.deleteRow = (i) => {
+            if (confirm('Excluir esta despesa?')) {
+                financeData.splice(i, 1);
+                salvar(); renderTable(); renderChart();
+                showPopup('Excluído', 'Despesa removida.');
+            }
+        };
+
+        // === MODAL DE EDIÇÃO ===
+        let editIndex = -1;
+        window.openEditModal = (i) => {
+            editIndex = i;
+            if (i === -1) {
+                document.getElementById('edit-desc').value = '';
+                document.getElementById('edit-cat').value = '';
+                document.getElementById('edit-val').value = '';
+            } else {
+                document.getElementById('edit-desc').value = financeData[i].descricao;
+                document.getElementById('edit-cat').value = financeData[i].categoria;
+                document.getElementById('edit-val').value = financeData[i].valor;
+            }
+            document.getElementById('edit-modal').classList.add('show');
+        };
+        document.querySelector('.modal-close').onclick = () => document.getElementById('edit-modal').classList.remove('show');
+        document.getElementById('cancel-edit').onclick = () => document.getElementById('edit-modal').classList.remove('show');
+        document.getElementById('save-edit').onclick = () => {
+            const desc = document.getElementById('edit-desc').value.trim();
+            const cat = document.getElementById('edit-cat').value;
+            const val = parseFloat(document.getElementById('edit-val').value);
+            if (desc && cat && val > 0) {
+                if (editIndex === -1) {
+                    financeData.push({ data: new Date().toISOString().split('T')[0], descricao: desc, categoria: cat, valor: val });
+                } else {
+                    financeData[editIndex] = { ...financeData[editIndex], descricao: desc, categoria: cat, valor: val };
+                }
+                salvar(); renderTable(); renderChart();
+                document.getElementById('edit-modal').classList.remove('show');
+                showPopup(editIndex === -1 ? 'Adicionado' : 'Atualizado', `${desc} → R$ ${val.toFixed(2)}`);
+            }
+        };
+
+        // === ADIÇÃO MANUAL ===
+        document.getElementById('add-manual-btn').onclick = () => openEditModal(-1);
+
+        // === GRÁFICO ===
+        function renderChart() {
+            const ctx = document.getElementById('finance-chart').getContext('2d');
+            if (chart) chart.destroy();
+            const porCat = {};
+            financeData.forEach(r => porCat[r.categoria] = (porCat[r.categoria] || 0) + r.valor);
+            chart = new Chart(ctx, {
+                type: 'doughnut',
+                data: { labels: Object.keys(porCat), datasets: [{ data: Object.values(porCat), backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'] }] },
+                options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        function salvar() { localStorage.setItem('finance-data', JSON.stringify(financeData)); }
+
+        // === INICIALIZAÇÃO ===
+        renderTable();
+        renderChart();
+    </script>
+</body>
+</html>
